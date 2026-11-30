@@ -9,20 +9,21 @@
 // LLM Statement:
 //
 // During the preparation of this assignment, I, Aditya Banerjee, used Claude
-// (Anthropic) to write this class for our Swing board stretch goal. After
-// using this tool, I reviewed and edited the content as needed to ensure its
-// accuracy and take full responsibility for the content in relation to
-// grading. I understand that I am responsible for being able to complete this
-// work without the use of assistance.
+// (Anthropic) to write this class for our Swing board stretch goal and to
+// extend it in D5 for two TA desks and the main window. After using this tool,
+// I reviewed and edited the content as needed to ensure its accuracy and take
+// full responsibility for the content in relation to grading. I understand
+// that I am responsible for being able to complete this work without the use
+// of assistance.
 
 package nextup.view;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -35,72 +36,71 @@ import nextup.model.LineObserver;
 import nextup.model.LineSnapshot;
 
 /**
- * The live "Now Helping" board: a Swing window meant to face the room. It
- * is a third LineObserver, so it redraws on every change to the line
- * without the model or controller knowing it exists. It only displays:
- * every action still happens in the terminal.
+ * The live "Now Helping" board: the part of the window that faces the
+ * room. It is a LineObserver, so it redraws on every change to the line
+ * without the model or controller knowing it exists. It only displays.
  *
- * Threads: the terminal keeps the main thread, and Swing components may be
- * touched only on Swing's event thread. So update hands the immutable
- * snapshot to that thread with invokeLater. The board keeps no snapshot.
+ * Threads: Swing components may be touched only on Swing's event thread,
+ * so update hands the immutable snapshot to that thread with invokeLater.
+ * The board keeps no snapshot.
  *
- * Like the student screen, it shows names but never questions.
+ * Like the student screen, it shows names but never questions or tickets.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.18
+ * @version 2026.11.30
  */
 public class BoardView implements LineObserver {
 
-    private static final Color BACKGROUND = new Color(0x14, 0x1B, 0x2D);
-    private static final Color PANEL = new Color(0x1F, 0x29, 0x42);
-    private static final Color TEXT = new Color(0xF4, 0xF1, 0xEA);
-    private static final Color MUTED = new Color(0xA9, 0xB3, 0xC7);
-    private static final Color ACCENT = new Color(0xFF, 0x9E, 0x45);
-
     private final JPanel content;
-    private final JLabel helpingLabel;
+    private final JTextArea helpingArea;
     private final JTextArea waitingArea;
     private final JLabel statsLabel;
-    private final JLabel footerLabel;
+    private final JTextArea footerArea;
     private JFrame frame;
 
     /**
-     * Builds the board's contents. No window appears until open is called,
-     * so the board can be tested without a screen.
+     * Builds the board's contents. No window appears until open is called
+     * (or the main window adds getComponent()), so the board can be tested
+     * without a screen.
      */
     public BoardView() {
-        helpingLabel = label(Font.BOLD, 44, ACCENT);
-        statsLabel = label(Font.PLAIN, 18, MUTED);
-        footerLabel = label(Font.PLAIN, 14, MUTED);
+        helpingArea = textArea(Font.BOLD, 34);
+        helpingArea.setForeground(Theme.ACCENT);
+        helpingArea.setBackground(Theme.BACKGROUND);
+        helpingArea.setText(" ");
+        statsLabel = Theme.label(" ", Font.PLAIN, 18, Theme.MUTED);
+        footerArea = textArea(Font.PLAIN, 14);
+        footerArea.setForeground(Theme.MUTED);
+        footerArea.setBackground(Theme.BACKGROUND);
+        footerArea.setLineWrap(true);
+        footerArea.setWrapStyleWord(true);
 
-        waitingArea = new JTextArea();
-        waitingArea.setEditable(false);
-        waitingArea.setFocusable(false);
-        waitingArea.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 26));
-        waitingArea.setForeground(TEXT);
-        waitingArea.setBackground(PANEL);
-        waitingArea.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
+        waitingArea = textArea(Font.PLAIN, 26);
+        waitingArea.setForeground(Theme.TEXT);
+        waitingArea.setBackground(Theme.PANEL);
+        waitingArea.setBorder(
+            BorderFactory.createEmptyBorder(14, 18, 14, 18));
 
         JPanel top = new JPanel(new BorderLayout(0, 4));
         top.setOpaque(false);
-        top.add(label("NOW HELPING"), BorderLayout.NORTH);
-        top.add(helpingLabel, BorderLayout.CENTER);
+        top.add(Theme.heading("NOW HELPING"), BorderLayout.NORTH);
+        top.add(helpingArea, BorderLayout.CENTER);
 
         JScrollPane scroll = new JScrollPane(waitingArea);
         scroll.setBorder(BorderFactory.createEmptyBorder());
 
         JPanel middle = new JPanel(new BorderLayout(0, 8));
         middle.setOpaque(false);
-        middle.add(label("UP NEXT"), BorderLayout.NORTH);
+        middle.add(Theme.heading("UP NEXT"), BorderLayout.NORTH);
         middle.add(scroll, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout(0, 4));
         bottom.setOpaque(false);
         bottom.add(statsLabel, BorderLayout.NORTH);
-        bottom.add(footerLabel, BorderLayout.SOUTH);
+        bottom.add(footerArea, BorderLayout.SOUTH);
 
         content = new JPanel(new BorderLayout(0, 20));
-        content.setBackground(BACKGROUND);
+        content.setBackground(Theme.BACKGROUND);
         content.setBorder(BorderFactory.createEmptyBorder(24, 28, 20, 28));
         content.add(top, BorderLayout.NORTH);
         content.add(middle, BorderLayout.CENTER);
@@ -109,8 +109,18 @@ public class BoardView implements LineObserver {
 
 
     /**
-     * Opens the window. It never takes the keyboard, so typing keeps going
-     * to the terminal.
+     * Returns the board's contents, so the main window can place it.
+     *
+     * @return the board panel
+     */
+    public JComponent getComponent() {
+        return content;
+    }
+
+
+    /**
+     * Opens the board in its own window. The terminal version uses this.
+     * It never takes the keyboard, so typing keeps going to the terminal.
      */
     public void open() {
         SwingUtilities.invokeLater(() -> {
@@ -135,7 +145,7 @@ public class BoardView implements LineObserver {
     @Override
     public void update(LineSnapshot snapshot) {
         SwingUtilities.invokeLater(() -> {
-            helpingLabel.setText(helpingText(snapshot));
+            helpingArea.setText(helpingText(snapshot));
             waitingArea.setText(waitingText(snapshot));
             waitingArea.setCaretPosition(0);
             statsLabel.setText(statsText(snapshot));
@@ -144,13 +154,25 @@ public class BoardView implements LineObserver {
 
 
     /**
+     * Shows a short notice at the bottom of the board, such as "Restored
+     * the line: 3 waiting."
+     *
+     * @param notice
+     *            the sentence to show
+     */
+    public void showNotice(String notice) {
+        SwingUtilities.invokeLater(() -> footerArea.setText(notice));
+    }
+
+
+    /**
      * Tells the user the terminal is done. An open Swing window keeps Java
-     * running, so the program ends when this window is closed.
+     * running, so the terminal version ends when this window is closed.
      */
     public void programEnded() {
         SwingUtilities.invokeLater(() -> {
             if (frame != null && frame.isDisplayable()) {
-                footerLabel.setText("Close this window to exit.");
+                footerArea.setText("Close this window to exit.");
                 System.out.println("Close the board window to exit.");
             }
         });
@@ -158,18 +180,26 @@ public class BoardView implements LineObserver {
 
 
     /**
-     * Returns the headline text.
+     * Returns the "now helping" text: one line per TA desk.
      *
      * @param snapshot
      *            the line
-     * @return who is being helped, or the line's state if nobody is
+     * @return who each desk is helping, or that the line is closed
      */
     static String helpingText(LineSnapshot snapshot) {
         if (snapshot.isClosed()) {
             return "Line closed";
         }
-        LineEntry current = snapshot.getNowHelping();
-        return current == null ? "No one yet" : current.getName();
+        StringBuilder text = new StringBuilder();
+        for (int desk = 1; desk <= snapshot.getDeskCount(); desk++) {
+            if (desk > 1) {
+                text.append('\n');
+            }
+            LineEntry current = snapshot.getHelping(desk);
+            text.append("Desk ").append(desk).append(": ")
+                .append(current == null ? "free" : current.getName());
+        }
+        return text.toString();
     }
 
 
@@ -213,12 +243,13 @@ public class BoardView implements LineObserver {
 
 
     /**
-     * Returns the headline being shown. Call on the event thread.
+     * Returns the "now helping" text being shown. Call on the event
+     * thread.
      *
-     * @return the headline
+     * @return the text
      */
     String shownHelping() {
-        return helpingLabel.getText();
+        return helpingArea.getText();
     }
 
 
@@ -243,48 +274,30 @@ public class BoardView implements LineObserver {
 
 
     /**
-     * Checks that the headline treats a name as plain text.
+     * Returns the notice being shown. Call on the event thread.
      *
-     * @return true if Swing will not render HTML in the headline
+     * @return the notice
      */
-    boolean headlineIgnoresHtml() {
-        return Boolean.TRUE.equals(
-            helpingLabel.getClientProperty("html.disable"));
+    String shownNotice() {
+        return footerArea.getText();
     }
 
 
     /**
-     * Makes a small heading label.
-     *
-     * @param text
-     *            the heading
-     * @return the label
-     */
-    private static JLabel label(String text) {
-        JLabel heading = label(Font.BOLD, 14, MUTED);
-        heading.setText(text);
-        return heading;
-    }
-
-
-    /**
-     * Makes an empty label. HTML is turned off because student names go
-     * into labels, and Swing would otherwise render a name like
-     * "&lt;html&gt;..." as markup.
+     * Makes a read-only text area. Text areas never render HTML, so a
+     * name like "&lt;html&gt;..." always shows as plain text.
      *
      * @param style
      *            the font style
      * @param size
      *            the font size
-     * @param color
-     *            the text color
-     * @return the label
+     * @return the text area
      */
-    private static JLabel label(int style, int size, Color color) {
-        JLabel made = new JLabel(" ");
-        made.putClientProperty("html.disable", Boolean.TRUE);
-        made.setFont(new Font(Font.SANS_SERIF, style, size));
-        made.setForeground(color);
-        return made;
+    private static JTextArea textArea(int style, int size) {
+        JTextArea area = new JTextArea();
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setFont(new Font(Font.SANS_SERIF, style, size));
+        return area;
     }
 }

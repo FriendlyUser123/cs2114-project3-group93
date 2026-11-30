@@ -9,11 +9,12 @@
 // LLM Statement:
 //
 // During the preparation of this assignment, I, Aditya Banerjee, used Claude
-// (Anthropic) to write this class from our Deliverable 2 specification.
-// After using this tool, I reviewed and edited the content as needed to
-// ensure its accuracy and take full responsibility for the content in
-// relation to grading. I understand that I am responsible for being able to
-// complete this work without the use of assistance.
+// (Anthropic) to write this class from our Deliverable 2 specification, and
+// again in D5 to add two TA desks and save/restore. After using this tool, I
+// reviewed and edited the content as needed to ensure its accuracy and take
+// full responsibility for the content in relation to grading. I understand
+// that I am responsible for being able to complete this work without the use
+// of assistance.
 
 package nextup.model;
 
@@ -29,14 +30,18 @@ import java.util.Random;
  * LineObserver.
  *
  * The Queue lives here: waiting is a LinkedDeque of HelpRequest, front of
- * the line first. The student being helped is moved out of the deque into
- * nowHelping until they are finished or put back.
+ * the line first. A student who is called moves out of the deque to one of
+ * the DESKS TA desks until they are finished or put back. Two TAs can each
+ * help a student at the same time; the no-argument TA methods use desk 1.
+ *
+ * The whole line can be written to text and rebuilt (toSaveText and
+ * fromSaveText), so the app can restore it after it closes.
  *
  * Every method that breaks a rule throws LineRuleException and leaves the
  * line exactly as it was (no change, no observer update).
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.13
+ * @version 2026.11.30
  */
 public class OfficeHoursLine {
 
@@ -49,6 +54,12 @@ public class OfficeHoursLine {
     /** Most students who can join. Put back may go one past this. */
     public static final int MAX_WAITING = 50;
 
+    /** How many TAs (desks) can help students at the same time. */
+    public static final int DESKS = 2;
+
+    /** The first line of every save file. */
+    static final String SAVE_HEADER = "NEXTUP-SAVE 1";
+
     private static final long MILLIS_PER_MINUTE = 60000;
     private static final int TICKET_COUNT =
         HelpRequest.MAX_TICKET - HelpRequest.MIN_TICKET + 1;
@@ -59,8 +70,9 @@ public class OfficeHoursLine {
     private final List<LineObserver> observers;
     private final boolean[] usedTickets;
     private int ticketsIssued;
-    private HelpRequest nowHelping;
-    private long calledAtMillis;
+    private final HelpRequest[] helping; // one slot per desk, null = free
+    private final long[] calledAtMillis;  // when each desk called its student
+    private final boolean[] deskUsed;     // has this desk ever called next?
     private int helpedCount;
     private long totalWaitMillis;
     private long totalHelpMillis;
@@ -87,8 +99,9 @@ public class OfficeHoursLine {
         observers = new ArrayList<LineObserver>();
         usedTickets = new boolean[TICKET_COUNT];
         ticketsIssued = 0;
-        nowHelping = null;
-        calledAtMillis = 0;
+        helping = new HelpRequest[DESKS];
+        calledAtMillis = new long[DESKS];
+        deskUsed = new boolean[DESKS];
         helpedCount = 0;
         totalWaitMillis = 0;
         totalHelpMillis = 0;
@@ -149,8 +162,7 @@ public class OfficeHoursLine {
             throw new LineRuleException(
                 "Questions can be at most " + MAX_QUESTION + " characters.");
         }
-        if (nowHelping != null
-            && nowHelping.getName().equalsIgnoreCase(cleanName)) {
+        if (deskHelping(cleanName) != -1) {
             throw new LineRuleException("You're being helped right now.");
         }
         int existing = positionOfName(cleanName);
@@ -212,63 +224,106 @@ public class OfficeHoursLine {
     }
 
 
-    /**
-     * Moves the student at the front of the line to "now helping" and
-     * records when they were called.
+        /**
+     * Calls the student at the front of the line to desk 1. This is the
+     * one-TA version of callNext(int), kept for the terminal screens.
      *
      * @throws LineRuleException
-     *             if the line is closed, someone is already being helped,
-     *             or nobody is waiting
+     *             if the line is closed, desk 1 is busy, or no one waits
      */
     public void callNext() {
+        callNext(1);
+    }
+
+
+    /**
+     * Calls the student at the front of the line to a desk.
+     *
+     * @param desk
+     *            the desk, 1 to DESKS
+     * @throws LineRuleException
+     *             if there is no such desk, the line is closed, that desk
+     *             is already helping someone, or no one is waiting
+     */
+    public void callNext(int desk) {
+        int i = deskIndex(desk);
         if (closed) {
             throw new LineRuleException("The line is closed.");
         }
-        if (nowHelping != null) {
+        if (helping[i] != null) {
             throw new LineRuleException(
-                "Finish with " + nowHelping.getName() + " first.");
+                "Finish with " + helping[i].getName() + " first.");
         }
         if (waiting.isEmpty()) {
             throw new LineRuleException("No one is waiting");
         }
-        nowHelping = waiting.dequeue();
-        calledAtMillis = clock.nowMillis();
+        helping[i] = waiting.dequeue();
+        calledAtMillis[i] = clock.nowMillis();
+        deskUsed[i] = true;
         notifyObservers();
     }
 
 
+        /**
+     * Finishes with the student at desk 1. See finishCurrent(int).
+     *
+     * @throws LineRuleException
+     *             if no one is being helped at desk 1
+     */
+    public void finishCurrent() {
+        finishCurrent(1);
+    }
+
+
     /**
-     * Finishes with the student being helped: counts them as helped, adds
+     * Finishes with the student at a desk: counts them as helped, adds
      * their wait (join to called) to the stats, and adds how long they were
      * helped (called to now) to the total that wait estimates use.
      *
+     * @param desk
+     *            the desk, 1 to DESKS
      * @throws LineRuleException
-     *             if nobody is being helped
+     *             if there is no such desk or no one is being helped there
      */
-    public void finishCurrent() {
-        requireSomeoneHelped();
+    public void finishCurrent(int desk) {
+        int i = deskIndex(desk);
+        requireSomeoneHelped(i);
         helpedCount++;
-        totalWaitMillis += calledAtMillis - nowHelping.getJoinedAtMillis();
-        totalHelpMillis += clock.nowMillis() - calledAtMillis;
-        nowHelping = null;
+        totalWaitMillis += calledAtMillis[i] - helping[i].getJoinedAtMillis();
+        totalHelpMillis += clock.nowMillis() - calledAtMillis[i];
+        helping[i] = null;
         notifyObservers();
     }
 
 
-    /**
-     * Puts the student being helped back at the FRONT of the line, with
-     * the same ticket and join time. This is the one case where FIFO would
-     * be unfair, so it is allowed even with 50 waiting (making 51). The
-     * time spent with them does not count toward wait estimates, because
-     * the help session did not finish.
+        /**
+     * Puts the student at desk 1 back. See putBack(int).
      *
      * @throws LineRuleException
-     *             if nobody is being helped
+     *             if no one is being helped at desk 1
      */
     public void putBack() {
-        requireSomeoneHelped();
-        waiting.addToFront(nowHelping);
-        nowHelping = null;
+        putBack(1);
+    }
+
+
+    /**
+     * Puts the student at a desk back at the FRONT of the line, with the
+     * same ticket and join time. This is the one case where FIFO would be
+     * unfair, so it is allowed even with 50 waiting (making 51). The time
+     * spent with them does not count toward wait estimates, because the
+     * help session did not finish.
+     *
+     * @param desk
+     *            the desk, 1 to DESKS
+     * @throws LineRuleException
+     *             if there is no such desk or no one is being helped there
+     */
+    public void putBack(int desk) {
+        int i = deskIndex(desk);
+        requireSomeoneHelped(i);
+        waiting.addToFront(helping[i]);
+        helping[i] = null;
         notifyObservers();
     }
 
@@ -285,9 +340,11 @@ public class OfficeHoursLine {
         if (closed) {
             throw new LineRuleException("The line is already closed.");
         }
-        if (nowHelping != null) {
-            throw new LineRuleException(
-                "Finish with " + nowHelping.getName() + " first.");
+        for (HelpRequest current : helping) {
+            if (current != null) {
+                throw new LineRuleException(
+                    "Finish with " + current.getName() + " first.");
+            }
         }
         closed = true;
         notifyObservers();
@@ -301,9 +358,10 @@ public class OfficeHoursLine {
      */
     public LineSnapshot getSnapshot() {
         long now = clock.nowMillis();
-        LineEntry helping = null;
-        if (nowHelping != null) {
-            helping = toEntry(nowHelping, 0, calledAtMillis, 0);
+        List<LineEntry> desks = new ArrayList<LineEntry>();
+        for (int i = 0; i < DESKS; i++) {
+            desks.add(helping[i] == null ? null
+                : toEntry(helping[i], 0, calledAtMillis[i], 0));
         }
         List<LineEntry> entries = new ArrayList<LineEntry>();
         List<HelpRequest> line = waiting.toList();
@@ -316,7 +374,7 @@ public class OfficeHoursLine {
             average = totalWaitMillis / (double)helpedCount
                 / MILLIS_PER_MINUTE;
         }
-        return new LineSnapshot(helping, entries, helpedCount, average,
+        return LineSnapshot.forDesks(desks, entries, helpedCount, average,
             closed);
     }
 
@@ -388,10 +446,13 @@ public class OfficeHoursLine {
 
 
     /**
-     * Throws if nobody is being helped.
+     * Throws if no one is being helped at a desk.
+     *
+     * @param index
+     *            the desk's index, 0 to DESKS - 1
      */
-    private void requireSomeoneHelped() {
-        if (nowHelping == null) {
+    private void requireSomeoneHelped(int index) {
+        if (helping[index] == null) {
             throw new LineRuleException("No one is being helped");
         }
     }
@@ -438,11 +499,308 @@ public class OfficeHoursLine {
      *         helped yet (there is nothing to base it on)
      */
     private int estimateMinutes(int position) {
+        // With two TAs working, the line moves twice as fast.
         if (helpedCount == 0) {
             return -1;
         }
-        long millis = position * totalHelpMillis / helpedCount;
+        long millis = position * totalHelpMillis
+            / ((long)helpedCount * activeDesks());
         return (int)((millis + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE);
+    }
+
+
+    /**
+     * Turns a 1-based desk number into an array index.
+     *
+     * @param desk
+     *            the desk, 1 to DESKS
+     * @return the index
+     * @throws LineRuleException
+     *             if there is no such desk
+     */
+    private int deskIndex(int desk) {
+        if (desk < 1 || desk > DESKS) {
+            throw new LineRuleException("There is no desk " + desk + ".");
+        }
+        return desk - 1;
+    }
+
+
+    /**
+     * Finds the desk helping a student, ignoring case.
+     *
+     * @param name
+     *            the student's name
+     * @return the desk's index, or -1 if no desk is helping them
+     */
+    private int deskHelping(String name) {
+        for (int i = 0; i < DESKS; i++) {
+            if (helping[i] != null
+                && helping[i].getName().equalsIgnoreCase(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+
+    /**
+     * Counts the desks that have called at least one student. Estimates
+     * divide by this, so one TA working alone gets the one-TA estimate.
+     *
+     * @return the number of desks in use, at least 1
+     */
+    private int activeDesks() {
+        int count = 0;
+        for (boolean used : deskUsed) {
+            if (used) {
+                count++;
+            }
+        }
+        return Math.max(1, count);
+    }
+
+
+    // ----------------------------------------------------------
+    // Save and restore (D5 stretch goal)
+    // ----------------------------------------------------------
+
+    /**
+     * Writes the whole line as text, so it can be saved to a file and
+     * restored with fromSaveText. One record per line, fields separated by
+     * tabs. Names and questions can never contain tabs or newlines,
+     * because join removes control characters.
+     *
+     * <pre>
+     * NEXTUP-SAVE 1
+     * STATS  helped  totalWaitMillis  totalHelpMillis  closed(0/1)
+     * USED   desk                       (a desk that has called someone)
+     * HELP   desk  calledAt  ticket  joinedAt  name  question
+     * WAIT   ticket  joinedAt  name  question   (front of the line first)
+     * </pre>
+     *
+     * @return the save text
+     */
+    public String toSaveText() {
+        StringBuilder text = new StringBuilder(SAVE_HEADER).append('\n');
+        text.append("STATS\t").append(helpedCount).append('\t')
+            .append(totalWaitMillis).append('\t').append(totalHelpMillis)
+            .append('\t').append(closed ? 1 : 0).append('\n');
+        for (int i = 0; i < DESKS; i++) {
+            if (deskUsed[i]) {
+                text.append("USED\t").append(i + 1).append('\n');
+            }
+            if (helping[i] != null) {
+                text.append("HELP\t").append(i + 1).append('\t')
+                    .append(calledAtMillis[i]).append('\t');
+                appendRequest(text, helping[i]);
+            }
+        }
+        for (HelpRequest request : waiting.toList()) {
+            text.append("WAIT\t");
+            appendRequest(text, request);
+        }
+        return text.toString();
+    }
+
+
+    /**
+     * Rebuilds a line from text written by toSaveText. Every value is
+     * checked with the same rules join uses, so a damaged or hand-edited
+     * file is rejected instead of producing a broken line.
+     *
+     * @param text
+     *            the saved text
+     * @param clock
+     *            where the restored line gets the current time
+     * @param random
+     *            where it gets new ticket numbers
+     * @return the restored line, with no observers
+     * @throws IllegalArgumentException
+     *             if the text is not a valid save, with a message saying
+     *             what is wrong
+     */
+    public static OfficeHoursLine fromSaveText(
+        String text,
+        TimeSource clock,
+        Random random) {
+        if (text == null || text.trim().isEmpty()) {
+            throw new IllegalArgumentException("The save file is empty.");
+        }
+        String[] rows = text.split("\\r?\\n");
+        if (!rows[0].equals(SAVE_HEADER)) {
+            throw new IllegalArgumentException(
+                "This is not a Next Up save file.");
+        }
+        OfficeHoursLine line = new OfficeHoursLine(clock, random);
+        boolean sawStats = false;
+        try {
+            for (int r = 1; r < rows.length; r++) {
+                if (rows[r].isEmpty()) {
+                    continue;
+                }
+                String[] f = rows[r].split("\t", -1);
+                if (f[0].equals("STATS") && f.length == 5 && !sawStats) {
+                    line.restoreStats(f);
+                    sawStats = true;
+                }
+                else if (f[0].equals("USED") && f.length == 2) {
+                    line.deskUsed[line.savedDesk(f[1])] = true;
+                }
+                else if (f[0].equals("HELP") && f.length == 7) {
+                    int i = line.savedDesk(f[1]);
+                    if (line.helping[i] != null) {
+                        throw new IllegalArgumentException(
+                            "Desk " + f[1] + " appears twice.");
+                    }
+                    line.calledAtMillis[i] = Long.parseLong(f[2]);
+                    line.helping[i] = line.restoreRequest(f, 3);
+                    line.deskUsed[i] = true;
+                }
+                else if (f[0].equals("WAIT") && f.length == 5) {
+                    if (line.waiting.size() >= MAX_WAITING + DESKS) {
+                        throw new IllegalArgumentException(
+                            "The saved line is too long.");
+                    }
+                    line.waiting.enqueue(line.restoreRequest(f, 1));
+                }
+                else {
+                    throw new IllegalArgumentException(
+                        "Row " + (r + 1) + " is not understood.");
+                }
+            }
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                "The save file has a number that is not valid.");
+        }
+        if (!sawStats) {
+            throw new IllegalArgumentException(
+                "The save file is missing its totals.");
+        }
+        if (line.closed && line.deskHelpingAnyone()) {
+            throw new IllegalArgumentException(
+                "A closed line can't have anyone at a desk.");
+        }
+        return line;
+    }
+
+
+    /**
+     * Appends one request's fields and a newline.
+     *
+     * @param text
+     *            where to append
+     * @param request
+     *            the request
+     */
+    private static void appendRequest(StringBuilder text, HelpRequest request) {
+        text.append(request.getTicket()).append('\t')
+            .append(request.getJoinedAtMillis()).append('\t')
+            .append(request.getName()).append('\t')
+            .append(request.getQuestion()).append('\n');
+    }
+
+
+    /**
+     * Restores the totals from a STATS row.
+     *
+     * @param f
+     *            the row's fields
+     */
+    private void restoreStats(String[] f) {
+        helpedCount = Integer.parseInt(f[1]);
+        totalWaitMillis = Long.parseLong(f[2]);
+        totalHelpMillis = Long.parseLong(f[3]);
+        if (helpedCount < 0 || totalWaitMillis < 0 || totalHelpMillis < 0
+            || !(f[4].equals("0") || f[4].equals("1"))) {
+            throw new IllegalArgumentException(
+                "The saved totals are not valid.");
+        }
+        closed = f[4].equals("1");
+    }
+
+
+    /**
+     * Reads a desk number from a save file.
+     *
+     * @param text
+     *            the desk number as text
+     * @return the desk's index
+     */
+    private int savedDesk(String text) {
+        int desk = Integer.parseInt(text);
+        if (desk < 1 || desk > DESKS) {
+            throw new IllegalArgumentException(
+                "The save file names desk " + desk + ", which doesn't exist.");
+        }
+        return desk - 1;
+    }
+
+
+    /**
+     * Rebuilds one request from saved fields, checking it with join's
+     * rules and marking its ticket as used.
+     *
+     * @param f
+     *            the row's fields
+     * @param start
+     *            where the ticket field is
+     * @return the request
+     */
+    private HelpRequest restoreRequest(String[] f, int start) {
+        int ticket = Integer.parseInt(f[start]);
+        long joined = Long.parseLong(f[start + 1]);
+        String name = f[start + 2];
+        String question = f[start + 3];
+        if (ticket < HelpRequest.MIN_TICKET || ticket > HelpRequest.MAX_TICKET
+            || usedTickets[ticket - HelpRequest.MIN_TICKET]) {
+            throw new IllegalArgumentException(
+                "Ticket " + ticket + " is not valid or appears twice.");
+        }
+        if (!isCleanText(name, MAX_NAME) || !isCleanText(question,
+            MAX_QUESTION)) {
+            throw new IllegalArgumentException(
+                "A saved name or question is not valid.");
+        }
+        if (positionOfName(name) != -1 || deskHelping(name) != -1) {
+            throw new IllegalArgumentException(
+                name + " appears twice in the save file.");
+        }
+        usedTickets[ticket - HelpRequest.MIN_TICKET] = true;
+        ticketsIssued++;
+        return new HelpRequest(ticket, name, question, joined);
+    }
+
+
+    /**
+     * Checks that saved text is what join would have stored.
+     *
+     * @param text
+     *            the text
+     * @param max
+     *            its maximum length
+     * @return true if it is non-blank, short enough, and already clean
+     */
+    private boolean isCleanText(String text, int max) {
+        String clean = cleanText(text);
+        return !clean.isEmpty() && clean.length() <= max
+            && clean.equals(text);
+    }
+
+
+    /**
+     * Checks whether any desk is helping someone.
+     *
+     * @return true if a desk is busy
+     */
+    private boolean deskHelpingAnyone() {
+        for (HelpRequest current : helping) {
+            if (current != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
 

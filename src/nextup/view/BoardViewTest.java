@@ -35,7 +35,7 @@ import org.junit.Test;
  * opened, so these run without a screen.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.18
+ * @version 2026.11.30
  */
 public class BoardViewTest {
 
@@ -83,7 +83,8 @@ public class BoardViewTest {
      */
     @Test
     public void testEmptyLine() {
-        assertEquals("No one yet", BoardView.helpingText(latest()));
+        assertEquals("Desk 1: free\nDesk 2: free",
+            BoardView.helpingText(latest()));
         assertEquals("No one is waiting.", BoardView.waitingText(latest()));
         assertEquals("Waiting: 0    Helped: 0    Average wait: 0.0 min",
             BoardView.statsText(latest()));
@@ -121,7 +122,8 @@ public class BoardViewTest {
         clock.advanceMinutes(6);
         line.finishCurrent();
         line.callNext();
-        assertEquals("Cal", BoardView.helpingText(latest()));
+        assertEquals("Desk 1: Cal\nDesk 2: free",
+            BoardView.helpingText(latest()));
         assertEquals("1. Dee (about 5 min left)\n2. Eve (about 10 min left)",
             BoardView.waitingText(latest()));
         assertTrue(BoardView.statsText(latest()).startsWith(
@@ -151,7 +153,7 @@ public class BoardViewTest {
         BoardView board = new BoardView();
         line.addObserver(board);
         waitForSwing();
-        assertEquals("No one yet", board.shownHelping());
+        assertEquals("Desk 1: free\nDesk 2: free", board.shownHelping());
 
         line.join("Ana", "Q");
         waitForSwing();
@@ -161,13 +163,14 @@ public class BoardViewTest {
 
         line.callNext();
         waitForSwing();
-        assertEquals("Ana", board.shownHelping());
+        assertEquals("Desk 1: Ana\nDesk 2: free", board.shownHelping());
         assertEquals("No one is waiting.", board.shownWaiting());
     }
 
 
     /**
-     * Bad input: a name written as HTML stays plain text on the board.
+     * Bad input: a name written as HTML stays plain text on the board,
+     * because the board shows names in text areas, which never render HTML.
      *
      * @throws Exception
      *             if waiting for Swing is interrupted
@@ -179,7 +182,7 @@ public class BoardViewTest {
         line.join("<html><b>Ana", "Q");
         line.callNext();
         waitForSwing();
-        assertEquals("<html><b>Ana", board.shownHelping());
-        assertTrue(board.headlineIgnoresHtml());
+        assertEquals("Desk 1: <html><b>Ana\nDesk 2: free",
+            board.shownHelping());
     }
 }

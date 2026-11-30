@@ -32,7 +32,7 @@ import java.util.List;
  */
 public class LineSnapshot {
 
-    private final LineEntry nowHelping;
+    private final List<LineEntry> desks;
     private final List<LineEntry> waiting;
     private final int helpedCount;
     private final double averageWaitMinutes;
@@ -61,11 +61,38 @@ public class LineSnapshot {
         int helpedCount,
         double averageWaitMinutes,
         boolean closed) {
-        if (waiting == null) {
+        this(Collections.singletonList(nowHelping), waiting, helpedCount,
+            averageWaitMinutes, closed);
+    }
+
+
+    /**
+     * Creates a snapshot with one entry per TA desk.
+     *
+     * @param desks
+     *            who each desk is helping, desk 1 first; null for a free
+     *            desk
+     * @param waiting
+     *            the waiting students, front first
+     * @param helpedCount
+     *            how many students have been helped
+     * @param averageWaitMinutes
+     *            the average wait of helped students
+     * @param closed
+     *            whether the line is closed
+     */
+    private LineSnapshot(
+        List<LineEntry> desks,
+        List<LineEntry> waiting,
+        int helpedCount,
+        double averageWaitMinutes,
+        boolean closed) {
+        if (waiting == null || desks == null || desks.isEmpty()) {
             throw new IllegalArgumentException(
                 "The waiting list must not be null.");
         }
-        this.nowHelping = nowHelping;
+        this.desks = Collections.unmodifiableList(
+            new ArrayList<LineEntry>(desks));
         this.waiting = Collections.unmodifiableList(
             new ArrayList<LineEntry>(waiting));
         this.helpedCount = helpedCount;
@@ -75,12 +102,69 @@ public class LineSnapshot {
 
 
     /**
-     * Returns the student being helped.
+     * Creates a snapshot of a line with several TA desks.
      *
-     * @return the entry at position 0, or null if nobody is being helped
+     * @param desks
+     *            who each desk is helping, desk 1 first; null for a free
+     *            desk
+     * @param waiting
+     *            the waiting students, front first
+     * @param helpedCount
+     *            how many students have been helped
+     * @param averageWaitMinutes
+     *            the average wait of helped students
+     * @param closed
+     *            whether the line is closed
+     * @return the snapshot
+     * @throws IllegalArgumentException
+     *             if either list is null or there are no desks
+     */
+    public static LineSnapshot forDesks(
+        List<LineEntry> desks,
+        List<LineEntry> waiting,
+        int helpedCount,
+        double averageWaitMinutes,
+        boolean closed) {
+        return new LineSnapshot(desks, waiting, helpedCount,
+            averageWaitMinutes, closed);
+    }
+
+
+    /**
+     * Returns the student being helped at desk 1 (the only desk the
+     * terminal screens use).
+     *
+     * @return the entry at position 0, or null if desk 1 is free
      */
     public LineEntry getNowHelping() {
-        return nowHelping;
+        return desks.get(0);
+    }
+
+
+    /**
+     * Returns who a desk is helping.
+     *
+     * @param desk
+     *            the desk, 1 to getDeskCount()
+     * @return the student at that desk, or null if it is free
+     * @throws IllegalArgumentException
+     *             if there is no such desk
+     */
+    public LineEntry getHelping(int desk) {
+        if (desk < 1 || desk > desks.size()) {
+            throw new IllegalArgumentException("There is no desk " + desk);
+        }
+        return desks.get(desk - 1);
+    }
+
+
+    /**
+     * Returns how many TA desks the line has.
+     *
+     * @return the number of desks
+     */
+    public int getDeskCount() {
+        return desks.size();
     }
 
 

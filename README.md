@@ -2,7 +2,7 @@
 
 **CS 2114 Project 3, Group 93:** Aditya Banerjee, Nicolas Marchese, Al-Farouq Mohamed, Ha Minh Nguyen
 
-Next Up is a terminal app for running an office-hours line on one shared laptop. Students join with their name and question, and get a private ticket number. They see their place in line and can leave early. The TA logs in with a PIN to call the next student, finish with them, or put them back at the front. When the TA closes the line, it shows how many students were helped and the average wait.
+Next Up is a desktop app for running an office-hours line on one shared laptop. Students join with their name and question and get a private ticket number; they can leave early with it. Up to **two TAs** log in with a PIN and each call, finish, or put back students at their own desk. A live board shows who each desk is helping, who is next, and a wait-time estimate for every student. The line is **saved after every change and restored when the app restarts**, so nobody loses their spot. When the TA closes the line, the board shows how many students were helped and the average wait.
 
 The line is a **queue we wrote ourselves**: `LinkedDeque<T>`, a doubly linked deque with sentinel nodes. The app follows **MVC**. The model (`nextup.model`) knows nothing about the controller or views and tells them about changes only through the `LineObserver` interface.
 
@@ -12,10 +12,10 @@ The line is a **queue we wrote ourselves**: `LinkedDeque<T>`, a doubly linked de
 
 | Package | Classes | Role |
 |---|---|---|
-| `nextup.model` | `LinkedDeque<T>`, `HelpRequest`, `OfficeHoursLine`, `LineObserver`, `LineSnapshot`, `LineEntry`, `TimeSource`, `LineRuleException` | The line and all its rules. No view, no controller, no `System.out`. |
+| `nextup.model` | `LinkedDeque<T>`, `HelpRequest`, `OfficeHoursLine`, `LineObserver`, `LineSnapshot`, `LineEntry`, `TimeSource`, `LineRuleException` | The line and all its rules, including the two TA desks and turning the line into save text and back. No view, no controller, no `System.out`. |
 | `nextup.model` (test helpers) | `FakeTimeSource`, `RecordingObserver` | A clock tests set by hand, and an observer that counts updates. |
-| `nextup.controller` | `LineController`, `ActionResult`, `Runner` | Carries actions to the model, owns TA login, wires the program. |
-| `nextup.view` | `StudentView`, `TaView`, `ConsoleInput`, `BoardView` | The terminal screens, the program's only `Scanner`, and the live Swing board. |
+| `nextup.controller` | `LineController`, `ActionResult`, `LineFile`, `Runner`, `ConsoleRunner` | Carries actions to the model, owns TA login, saves and restores the line file, and wires the program (`Runner` opens the window; `ConsoleRunner` is the D4 terminal version). |
+| `nextup.view` | `MainWindow`, `StudentPanel`, `TaPanel`, `BoardView`, `Theme`; `StudentView`, `TaView`, `ConsoleInput` | The window: student panel, TA desks, and live board. The terminal screens from D4 are kept for `ConsoleRunner`. |
 | `nextup.demo` | `ModelDemo` | Runs the model alone, with no view. |
 
 ## How to run
@@ -40,24 +40,27 @@ The line is a **queue we wrote ourselves**: `LinkedDeque<T>`, a doubly linked de
   now helping: nobody | waiting: | helped 3, avg 5.3 min | CLOSED
 ```
 
-### The thin view
+### The app (the window)
 
-Run `src/nextup/controller/Runner.java` as a Java Application.
+Run `src/nextup/controller/Runner.java` as a Java Application. Everything happens in one window: students on the top left, the TA desks below them, and the live board on the right for the room to see.
 
-It runs on one laptop, with the student screen as the home screen. A sample run of the whole MVP path:
-
-| Step | Type | You see |
+| Step | Do this | You see |
 |---|---|---|
-| 1. The TA sets a PIN at startup | `1234` | `TA PIN set.` (a PIN that isn't 4 to 8 digits is asked for again) |
-| 2. A student joins | `1`, then a name (`Ana`) and a question (`Recursion?`) | `You're #1. Your ticket is 6916.` The line shows `1. Ana (0 min)`, names only. |
-| 3. The TA logs in | `3`, then `1234` | The TA menu. The TA line and questions appear after the next successful line action. |
-| 4. Call the next student | `1` | `Now helping: Ana` |
-| 5. Finish with them | `2` | `Finished helping the current student.` and `Helped: 1` |
-| 6. Close the line | `4` | `The line is closed.`, then the final stats, and the program ends |
+| 1. A student joins | Type a name (`Ana`) and a question (`Recursion?`), then **Join the line** (or press Enter) | `You're #1. Your ticket is 6916.` The board lists `1. Ana (estimate after first student)`, names only. |
+| 2. The TA sets a PIN (first run only) | Type `1234` under **Choose a TA PIN**, then **Set PIN** | The login card |
+| 3. The TA logs in | Type `1234`, then **Log in** | Two desk boxes with **Call next**, **Finish**, and **Put back** |
+| 4. Two TAs call students | **Call next** at Desk 1, then at Desk 2 | The board's **Now helping** shows `Desk 1: Ana` and `Desk 2: Ben`. Each desk box shows its student's question. |
+| 5. Finish | **Finish** at either desk | `Desk 1 is free.` Helped goes up, and every waiting student gets an estimate like `about 3 min left`. With two TAs working, estimates are halved. |
+| 6. Leave early | Type the ticket under **Your ticket number**, then **Leave the line** | `You left the line.` |
+| 7. Close the line | **Close the line**, then **Click again to close** | The board shows `Line closed` and the final totals. |
 
-The active screen redraws the queue when the line changes. Before the first finished help session it shows “estimate after first student.” After a session, it shows an estimate such as “about 5 min left.” A student can leave with `2` and their ticket number. The TA can put the current student back at the front with `3`, or log out with `5`. Ending input (Ctrl+D) stops the program cleanly from either screen.
+**Save and restore:** the line is written to `nextup-line.txt` (in the folder the app runs from) after every change. Close the window or even kill the program, run `Runner` again, and the board says `Restored the line: 3 waiting.` with everyone in the same order with the same tickets. A damaged file is kept as `nextup-line.txt.bad` and a new line starts; a closed session also starts a new line. The TA PIN is never saved, so each session's TA chooses it again.
 
-**The Swing board (D5 stretch goal):** `Runner` also opens a "Next Up" window for the room. It shows who is being helped, who is waiting with their estimates, and the totals, and it updates on every change. All typing stays in the terminal. Questions and tickets never appear on it. After the line closes, the program ends when you close the window. Without a display, `Runner` skips the board and the terminal works as usual.
+Buttons that can't do anything right now are turned off (for example, Finish at a free desk), and every refused action shows the model's reason in red under the panel, so bad input never crashes the app.
+
+### The terminal version (D4)
+
+Run `src/nextup/controller/ConsoleRunner.java`. This is the D4 program: the student and TA menus in the terminal, one TA desk, plus the Swing board in its own window. It does not save the line.
 
 ### From a terminal, without Eclipse
 
@@ -66,11 +69,13 @@ cp <workspace>/CS2-Support/student.jar .
 javac -d out -cp student.jar $(find src -name '*.java')
 java -cp out nextup.demo.ModelDemo
 java -cp out nextup.controller.Runner
+java -cp out nextup.controller.ConsoleRunner
 java -Djava.security.manager=allow -cp out:student.jar org.junit.runner.JUnitCore \
   nextup.model.LinkedDequeTest nextup.model.OfficeHoursLineTest nextup.model.ModelTypesTest \
   nextup.model.ModelBoundaryTest nextup.controller.LineControllerTest \
   nextup.controller.BadInputTest nextup.view.ConsoleInputTest nextup.view.ViewTest \
-  nextup.view.BoardViewTest
+  nextup.view.BoardViewTest nextup.model.TwoDeskTest nextup.model.SaveRestoreTest \
+  nextup.controller.LineFileTest nextup.controller.DeskControllerTest nextup.view.WindowTest
 ```
 
 (`-Djava.security.manager=allow` is needed only on Java 18 or newer.)
@@ -139,8 +144,8 @@ One design change that would make future features cheaper is using the Builder p
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Nothing is failing now. Fix anything the D4 grading session turns up | Owner of that class |
-| 2 | Stretch goal: the live "Now Helping" Swing board and its tests (**done**) | Aditya |
+| 1 | Nothing is failing now: all 117 tests pass | Everyone |
+| 2 | All three stretch goals: the Swing board, two TAs, and save/restore, with their tests (**done**); the window is now the main app | Aditya |
 | 3 | Final README pass: How to run, Reflection, attribution | Aditya |
 | 4 | Rehearse the 3-minute demo below twice, timed, with a different person driving each time | Everyone |
 
@@ -150,8 +155,8 @@ One design change that would make future features cheaper is using the Builder p
 |---|---|
 | Wait-time estimates | **Done.** It was our D4 change feature. |
 | Live "Now Helping" Swing board | **Done (D5). Owner: Aditya.** `BoardView` is a third `LineObserver` in the same program as the terminal views. `Runner` creates it and adds it as an observer; the model and controller did not change. The terminal keeps the main thread, `update` hands each immutable `LineSnapshot` to Swing with `SwingUtilities.invokeLater`, and the board stores no copy. `BoardViewTest` checks the board text and updates without opening a window. |
-| Two TAs, one line | **Dropped** (D3). Too big alongside the change feature. |
-| Save and restore the line | **Dropped** (D3). File I/O adds error cases that have nothing to do with the Queue. |
+| Two TAs, one line | **Done (D5).** `OfficeHoursLine` holds one "now helping" slot per desk (`DESKS = 2`); `callNext(desk)`, `finishCurrent(desk)`, and `putBack(desk)` work on one desk, and the old no-argument methods mean desk 1, so every D4 test still passes unchanged. `LineSnapshot` carries one entry per desk. Estimates divide by the number of desks that have called someone, so one TA alone still gets the one-TA estimate. Tests: `TwoDeskTest`, `DeskControllerTest`. |
+| Save and restore the line | **Done (D5).** The model turns the whole line into text and back (`toSaveText`, `fromSaveText`), checking every saved value with the same rules `join` uses. `LineFile` (controller) is an observer that writes the file after every change and restores it at startup; a missing, damaged, or unreadable file starts a new line with a message instead of crashing. Tests: `SaveRestoreTest`, `LineFileTest`. |
 
 ### Our 3-minute demo (timed)
 
@@ -195,6 +200,11 @@ Every test below passes. Each `BadInputTest` case runs through the controller wi
 | Input ends (Ctrl+D) | `ConsoleInputTest.testReadMenuChoiceEndOfInput` |
 | **New in D4:** estimate before anyone has been helped | `BadInputTest.testEstimateWithNobodyHelped`, `OfficeHoursLineTest.testEstimateBeforeAnyHelp` |
 | **New in D4:** an estimate below `-1` | `ModelTypesTest.testLineEntryBadInput` |
+| **New in D5:** a desk that doesn't exist, a busy desk, a free desk | `TwoDeskTest.testBadDeskNumber`, `TwoDeskTest.testBusyDeskRefused`, `TwoDeskTest.testFreeDeskRefused`, `DeskControllerTest.testDeskBadInput` |
+| **New in D5:** closing while a desk is busy | `TwoDeskTest.testCloseNeedsBothDesksFree`, `WindowTest.testCloseRefusedWhileHelping` |
+| **New in D5:** a damaged, hand-edited, or foreign save file | `SaveRestoreTest` (8 bad-file tests), `LineFileTest.testDamagedFileKept` |
+| **New in D5:** a save file that can't be read or written | `LineFileTest.testUnreadableAndUnwritable` |
+| **New in D5:** blank name, letters as a ticket, and a short PIN typed into the window | `WindowTest.testJoinBlankName`, `WindowTest.testLeave`, `WindowTest.testPinAndLogin` |
 
 ## Attribution
 
@@ -204,10 +214,10 @@ One row per class and test file. "How" means wrote, revised, reviewed, tested, o
 |---|---|---|
 | `model/LinkedDeque.java` | Nicolas Marchese, Ha Minh Nguyen | Method bodies written with GenAI (ChatGPT) and committed by Ha Minh. Skeleton (signatures and Javadoc) generated by Aditya with Claude from our D2 spec. |
 | `model/LinkedDequeTest.java` | Nicolas Marchese, Ha Minh Nguyen | Tests written with GenAI (ChatGPT) and committed by Ha Minh. Test names and cases from our D2 test plan, laid out by Aditya with Claude. D4: Nicolas used ChatGPT to implement `testInterleavedOrder` using the cases laid out by Aditya with Claude. |
-| `model/OfficeHoursLine.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. D4: wait-time estimates added with Claude from our D3 prediction; reviewed and tested by Aditya. |
+| `model/OfficeHoursLine.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. D4: wait-time estimates added with Claude from our D3 prediction; reviewed and tested by Aditya. D5: two TA desks and save/restore added with Claude; reviewed and tested by Aditya. |
 | `model/HelpRequest.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. |
 | `model/LineEntry.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. D4: estimate field and getter added with Claude; reviewed and tested by Aditya. |
-| `model/LineSnapshot.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. |
+| `model/LineSnapshot.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. D5: one entry per TA desk, added with Claude. |
 | `model/LineObserver.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed by Aditya. |
 | `model/TimeSource.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed by Aditya. |
 | `model/LineRuleException.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 spec; reviewed and tested by Aditya. |
@@ -218,17 +228,28 @@ One row per class and test file. "How" means wrote, revised, reviewed, tested, o
 | `model/ModelBoundaryTest.java` | Aditya Banerjee | Written with GenAI (Claude) from our D2 test plan; reviewed and run by Aditya. |
 | `demo/ModelDemo.java` | Aditya Banerjee | Written with GenAI (Claude); reviewed and run by Aditya. D4: shows the estimate, revised with Claude. |
 | `controller/ActionResult.java` | Ha Minh Nguyen | Written by Ha Minh with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. |
-| `controller/LineController.java` | Ha Minh Nguyen | Written by Ha Minh with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. |
-| `controller/Runner.java` | Ha Minh Nguyen, Aditya Banerjee | Written by Ha Minh with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. D5: Aditya added the Swing board wiring with Claude. |
+| `controller/LineController.java` | Ha Minh Nguyen, Aditya Banerjee | Written by Ha Minh with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. D5: Aditya added the desk versions of the TA actions, `hasTaPin`, and `refreshSnapshot` with Claude. |
+| `controller/ConsoleRunner.java` | Ha Minh Nguyen, Aditya Banerjee | Written by Ha Minh with GenAI (ChatGPT) as `Runner`, the D4 entry point. Skeleton generated by Aditya with Claude from our D2 spec. D5: Aditya added the Swing board wiring and renamed it `ConsoleRunner` when the window became the main app, with Claude. |
+| `controller/Runner.java` | Aditya Banerjee | D5: the window version of the entry point, written with GenAI (Claude); reviewed and run by Aditya. |
+| `controller/LineFile.java` | Aditya Banerjee | D5 save/restore stretch goal, written with GenAI (Claude); reviewed and tested by Aditya. |
 | `controller/LineControllerTest.java` | Ha Minh Nguyen | Written by Ha Minh with GenAI (ChatGPT). Test names and cases laid out by Aditya with Claude. |
 | `controller/BadInputTest.java` | Ha Minh Nguyen | Test bodies and helpers written with GenAI (Claude Code) for Ha Minh, from the cases in each test's comment; reviewed and run by Ha Minh. Test names and cases laid out by Aditya with Claude from our D2 validation table. |
+| `controller/LineFileTest.java` | Aditya Banerjee | D5 tests written with GenAI (Claude); reviewed and run by Aditya. |
+| `controller/DeskControllerTest.java` | Aditya Banerjee | D5 tests written with GenAI (Claude); reviewed and run by Aditya. |
 | `view/ConsoleInput.java` | Al-Farouq Mohamed, Aditya Banerjee | Written by Al-Farouq with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. Aditya fixed the prompt order in `readLine` after a hand run and, with Claude, filled in the header disclosure and `@author` line for D4. |
 | `view/StudentView.java` | Al-Farouq Mohamed, Aditya Banerjee | Written by Al-Farouq with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. Aditya fixed the average-wait format after the first full run. D4: ChatGPT drafted the estimate display and observer-based redraw for Al-Farouq’s assigned view work. Aditya changed the estimate label to "about N min left" so the unit is clear. |
 | `view/TaView.java` | Al-Farouq Mohamed, Aditya Banerjee | Written by Al-Farouq with GenAI (ChatGPT). Skeleton generated by Aditya with Claude from our D2 spec. Aditya fixed the average-wait format after the first full run. D4: ChatGPT drafted the estimate display and observer-based redraw for Al-Farouq’s assigned view work. |
 | `view/ConsoleInputTest.java` | Al-Farouq Mohamed, Aditya Banerjee | Written by Al-Farouq with GenAI (ChatGPT). Test names and cases laid out by Aditya with Claude. Aditya added the header disclosure and class comment with Claude for D4. |
 | `view/ViewTest.java` | Al-Farouq Mohamed | Written by Al-Farouq with GenAI (ChatGPT). Test names and cases laid out by Aditya with Claude. D4: ChatGPT drafted the deterministic estimate test and the scripted Leave and Put back test from the cases Aditya laid out with Claude. |
-| `view/BoardView.java` | Aditya Banerjee | D5 stretch goal, written with GenAI (Claude) from our plan; reviewed and run by Aditya. |
+| `view/BoardView.java` | Aditya Banerjee | D5 stretch goal, written with GenAI (Claude) from our plan; extended for two desks and the window; reviewed and run by Aditya. |
+| `view/MainWindow.java` | Aditya Banerjee | D5 window, written with GenAI (Claude); reviewed and run by Aditya. |
+| `view/StudentPanel.java` | Aditya Banerjee | D5 window, written with GenAI (Claude); reviewed and run by Aditya. |
+| `view/TaPanel.java` | Aditya Banerjee | D5 window, written with GenAI (Claude); reviewed and run by Aditya. |
+| `view/Theme.java` | Aditya Banerjee | D5 window styling, written with GenAI (Claude); reviewed by Aditya. |
 | `view/BoardViewTest.java` | Aditya Banerjee | D5 tests written with GenAI (Claude); reviewed and run by Aditya. |
+| `view/WindowTest.java` | Aditya Banerjee | D5 tests that type into the window's panels and click their buttons, written with GenAI (Claude); reviewed and run by Aditya. |
+| `model/TwoDeskTest.java` | Aditya Banerjee | D5 tests written with GenAI (Claude); reviewed and run by Aditya. |
+| `model/SaveRestoreTest.java` | Aditya Banerjee | D5 tests written with GenAI (Claude); reviewed and run by Aditya. |
 
 ## GenAI note
 
@@ -240,7 +261,7 @@ Following the D3 tip, Aditya described our classes to Claude and asked which one
 
 Nicolas, Ha Minh, and Al-Farouq used ChatGPT (OpenAI) to help complete their parts: the Queue (`LinkedDeque` and its tests), the controller (`ActionResult`, `LineController`, `Runner`, and `LineControllerTest`), and the views (`ConsoleInput`, `StudentView`, `TaView`, and their tests). Each started from the skeleton and the TODO steps in their files, which came from our D2 spec. All 70 D4 tests passed, and the D4 demo path and its bad inputs were run by hand in `Runner` (see "What doesn't work yet").
 
-**D5:** Aditya used Claude Code to write the Swing board (`BoardView`), its `Runner` wiring, and `BoardViewTest` from the plan in our Stretch goals table.
+**D5:** Aditya used Claude Code (Anthropic) to write the Swing board (`BoardView`), then the other two stretch goals and the window: two TA desks in the model and controller, save and restore (`toSaveText`, `fromSaveText`, `LineFile`), the window classes (`MainWindow`, `StudentPanel`, `TaPanel`, `Theme`, and the new `Runner`), and their tests (`BoardViewTest`, `TwoDeskTest`, `SaveRestoreTest`, `LineFileTest`, `DeskControllerTest`, `WindowTest`). The finished app was also run and clicked through: joining, both desks, finishing, killing the program and restoring the line, and starting with a damaged save file. All 117 tests pass.
 
 ## Deliverable 3 record
 
