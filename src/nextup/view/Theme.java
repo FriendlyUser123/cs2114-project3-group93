@@ -121,6 +121,11 @@ final class Theme {
         made.setBorderPainted(false);
         made.setFocusPainted(false);
         made.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
+        // A turned-off button turns dark, so only the buttons that
+        // work right now stand out.
+        made.addPropertyChangeListener("enabled",
+            e -> made.setBackground(!made.isEnabled() ? BACKGROUND
+                : primary ? ACCENT : QUIET));
         return made;
     }
 

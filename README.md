@@ -84,7 +84,7 @@ java -Djava.security.manager=allow -cp out:student.jar org.junit.runner.JUnitCor
 
 ## Reflection
 
-*This is Deliverable 4. Our Deliverable 3 Reflection and Next Steps are kept at the end, under "Deliverable 3 record" (D3 was graded Exceeds).*
+*This is our final (D5) README. The first part covers the D4 change feature; "What the D5 stretch goals did to the design" covers the final build. Our Deliverable 3 Reflection and Next Steps are kept at the end, under "Deliverable 3 record" (D3 was graded Exceeds).*
 
 ### How our design absorbed the change
 
@@ -125,9 +125,11 @@ The estimate is computed entirely in the model, in the private `estimateMinutes`
 
 ### What doesn't work yet
 
-**All 76 tests pass (run Nov 18, with everything merged):** 8 `LinkedDequeTest`, 24 `OfficeHoursLineTest`, 8 `ModelTypesTest`, 1 `ModelBoundaryTest`, 8 `LineControllerTest`, 13 `BadInputTest`, 3 `ConsoleInputTest`, 5 `ViewTest`, and 6 `BoardViewTest`.
+**All 117 tests pass (run Dec 2, in Eclipse and from a terminal, with and without a screen):** 8 `LinkedDequeTest`, 24 `OfficeHoursLineTest`, 8 `ModelTypesTest`, 1 `ModelBoundaryTest`, 10 `TwoDeskTest`, 11 `SaveRestoreTest`, 8 `LineControllerTest`, 13 `BadInputTest`, 6 `LineFileTest`, 4 `DeskControllerTest`, 3 `ConsoleInputTest`, 5 `ViewTest`, 6 `BoardViewTest`, and 10 `WindowTest`.
 
-**What we ran in `Runner`, all with no crash:**
+**What we ran in the window app (`Runner`), all with no crash:** six students join; the TA sets a PIN and logs in; both desks call a student, one finishes, and the waiting students get estimates that are halved with two TAs working; a blank name and Call next at a busy desk each show their message in red; the program is killed and restarted and the line comes back in the same order; a damaged save file is kept as `nextup-line.txt.bad` and a new line starts; the line closes and shows the final totals.
+
+**What we ran in the D4 terminal program (now `ConsoleRunner`), all with no crash:**
 - **The demo path:** set PIN `1234`; Ana and Ben join; Ben sees "estimate after first student"; the TA logs in, calls Ana, and finishes her; Ben then sees "about 1 min left"; the TA calls and finishes Ben, then closes the line, and the final stats print.
 - **The demo's bad inputs:** `abc` at the menu, a blank name, a wrong PIN, and Call next while helping. Each prints its message ("Enter a number 1 to 3.", "Name can't be blank.", "Wrong PIN", "Finish with Ben first.").
 
@@ -138,16 +140,33 @@ The estimate is computed entirely in the model, in the private `estimateMinutes`
 
 One design change that would make future features cheaper is using the Builder pattern to construct `LineEntry` objects. Adding the estimated wait time required us to change the constructor and update every existing constructor call, even in tests unrelated to the new feature. A builder would allow us to add optional fields with default values without changing existing calls. This would reduce the number of files affected by future features while keeping `LineEntry` immutable and preserving our existing MVC separation.
 
+### What the D5 stretch goals did to the design
+
+We built all three D1 stretch goals for the final build. The table shows where each one landed, using the same check as the D4 prediction.
+
+| Stretch goal | Classes that changed | Classes that did not |
+|---|---|---|
+| **Live Swing board** | New view `BoardView`; one line in `Runner` to add it as an observer | Every model and controller class |
+| **Two TAs, one line** | `OfficeHoursLine` (one "now helping" slot per desk), `LineSnapshot` (one entry per desk), `LineController` (desk versions of Call next, Finish, Put back), and the views that show desks | `LinkedDeque`, `HelpRequest`, `LineEntry`, `LineObserver`, `ActionResult`. The old no-argument methods mean desk 1, so all 70 D4 tests passed with no edits |
+| **Save and restore** | `OfficeHoursLine` (`toSaveText`, `fromSaveText`), and a new controller class `LineFile` | Every view. `LineFile` is just one more `LineObserver`, so it saves after every change without the model knowing a file exists |
+| **The window replaces the terminal** | New views `MainWindow`, `StudentPanel`, `TaPanel`, `Theme`; a new `Runner`. The D4 `Runner` was renamed `ConsoleRunner` | The model. The window panels call the same `LineController` methods the terminal menus called |
+
+**What this taught us:**
+- **The observer list was the most useful seam we designed.** Three new things (the board, the save file, the window panels) plugged in as observers. None of them needed the model to change.
+- **A new rule costs more than a new screen.** Two desks was the only stretch goal that reached into the model, the snapshot, and the controller at once, because it changed a rule of the line ("one student is being helped") instead of only how the line is shown.
+- **Keeping the old method names saved us.** Adding `callNext(int desk)` next to `callNext()` instead of replacing it meant no D4 test or view had to change.
+- **Save/restore reuses the model's own checks.** `fromSaveText` rejects a hand-edited file with the same rules `join` uses, so a damaged file can't put the line into a state the app couldn't reach by clicking.
+
 ## Next Steps
 
 ### What's left for the final build (D5), in order
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Nothing is failing now: all 117 tests pass | Everyone |
-| 2 | All three stretch goals: the Swing board, two TAs, and save/restore, with their tests (**done**); the window is now the main app | Aditya |
-| 3 | Final README pass: How to run, Reflection, attribution | Aditya |
-| 4 | Rehearse the 3-minute demo below twice, timed, with a different person driving each time | Everyone |
+| 1 | Code: done. All 117 tests pass, and all three stretch goals work in the window app | Aditya (**done**) |
+| 2 | Slide deck (PDF) with the repo link on the title slide, uploaded to Canvas; a 3-minute and a 10-minute version are in `slides/` | Aditya (**done**); one person uploads |
+| 3 | Individual writeups in `writeups/` (see `writeups/README.md`) | Everyone, each their own |
+| 4 | Rehearse the demo below, timed, with a different person driving each time | Nicolas, Al-Farouq, Ha Minh (Aditya has an excused absence on Dec 4) |
 
 ### Stretch goals
 
@@ -158,15 +177,32 @@ One design change that would make future features cheaper is using the Builder p
 | Two TAs, one line | **Done (D5).** `OfficeHoursLine` holds one "now helping" slot per desk (`DESKS = 2`); `callNext(desk)`, `finishCurrent(desk)`, and `putBack(desk)` work on one desk, and the old no-argument methods mean desk 1, so every D4 test still passes unchanged. `LineSnapshot` carries one entry per desk. Estimates divide by the number of desks that have called someone, so one TA alone still gets the one-TA estimate. Tests: `TwoDeskTest`, `DeskControllerTest`. |
 | Save and restore the line | **Done (D5).** The model turns the whole line into text and back (`toSaveText`, `fromSaveText`), checking every saved value with the same rules `join` uses. `LineFile` (controller) is an observer that writes the file after every change and restores it at startup; a missing, damaged, or unreadable file starts a new line with a message instead of crashing. Tests: `SaveRestoreTest`, `LineFileTest`. |
 
-### Our 3-minute demo (timed)
+### Our demo (window app)
+
+**Before you start:** pull, then in Eclipse right-click NextUp → Refresh. Run the tests once (right-click `src` → Run As → JUnit Test) so the green bar is ready to show. Delete `nextup-line.txt` from the project folder if it is there, so the app starts with an empty line. Run `src/nextup/controller/Runner.java` as a Java Application.
+
+**3-minute version**
 
 | Time | What we show | Who drives |
 |---|---|---|
-| 0:00–0:30 | **The model alone:** run `ModelDemo` and point at `1.Cal(7m, est 4m) 2.Dee(0m, est 8m)`. That's the estimate, with no view. | Aditya |
-| 0:30–1:00 | **Tests:** run all of `src` as JUnit and show it all green. Point at `testEstimateAfterTwoSessions`, `testInterleavedOrder`, and `BadInputTest`. | Nicolas |
-| 1:00–2:15 | **The real program:** run `Runner`. Set PIN `1234`; Ana and Ben join; Ben sees "estimate after first student". TA logs in, calls Ana, finishes her a few seconds later; Ben now shows "about 1 min left". The Swing board updates beside the terminal at each step. | Al-Farouq |
-| 2:15–2:45 | **Bad input:** `abc` at the menu, a blank name, a wrong PIN, Call next while helping. Each prints its message and nothing crashes. | Ha Minh |
-| 2:45–3:00 | **Close the line:** the final stats, and one sentence on the MVC split: the views only call the controller, and the model tells them about changes through `LineObserver`. | Ha Minh |
+| 0:00–0:20 | **What it is:** one laptop runs office hours. Students join, two TAs help, and a board shows the room who's next. | Nicolas |
+| 0:20–1:10 | **Students join:** Ana, Ben, Cal, and Dee join with a question each; each gets `You're #N. Your ticket is ...`. The board shows names only, never questions. Bad input: click **Join** with a blank name and read the red `Name can't be blank.` | Al-Farouq |
+| 1:10–2:00 | **Two TAs:** set PIN `1234`, log in. **Call next** at Desk 1 and Desk 2: the board shows `Desk 1: Ana`, `Desk 2: Ben`, and each desk box shows its student's question. **Finish** at Desk 1: Cal and Dee now get estimates (`about 1 min left`), divided by the two desks working. Point out that **Call next** at a busy desk is turned off. | Al-Farouq |
+| 2:00–2:30 | **Save and restore:** close the window and run `Runner` again. The board says `Restored the line: ...` with everyone in the same order. (The PIN is never saved, so set it again.) | Ha Minh |
+| 2:30–2:50 | **Tests:** show the green bar, 117 tests. Name `TwoDeskTest`, `SaveRestoreTest`, and `BadInputTest`. | Ha Minh |
+| 2:50–3:00 | **Close the line:** finish the desks, **Close the line** twice, and read the final totals. One sentence on MVC: the panels only call the controller, and every screen and the save file update through `LineObserver`. | Nicolas |
+
+**10-minute version:** the same demo in the middle, with slides around it. The timings are on each slide of `slides/NextUp-D5-10min.pdf`.
+
+| Time | Part | Who |
+|---|---|---|
+| 0:00–1:00 | The problem and what Next Up does | Nicolas |
+| 1:00–2:30 | Design: MVC, the observer, and our own queue (`LinkedDeque`) | Ha Minh |
+| 2:30–3:30 | D4 change feature: our prediction vs. what changed | Nicolas |
+| 3:30–5:00 | The three stretch goals and where each landed in the design | Al-Farouq |
+| 5:00–8:00 | Live demo (the 3-minute script above, slower) | Al-Farouq drives, Ha Minh narrates |
+| 8:00–9:00 | Tests and bad input | Ha Minh |
+| 9:00–10:00 | What we learned and what we'd change | Nicolas |
 
 ### Who does what
 
@@ -177,6 +213,10 @@ One design change that would make future features cheaper is using the Builder p
 | `testInterleavedOrder`, Reflection: "what would make the next feature cheaper" and "what surprised us" | Nicolas (**done**) |
 | `BadInputTest`, the "Bad input → test" table, confirm the controller is unchanged | Ha Minh (**done**) |
 | D5 stretch goal: Swing `BoardView`, its `Runner` wiring, and its tests | Aditya (**done**) |
+| D5 stretch goals: two TA desks, save and restore, the window app, and their tests | Aditya (**done**) |
+| D5 slide deck (3- and 10-minute versions) | Aditya (**done**) |
+| D5 presentation and demo on Dec 4 | Nicolas, Al-Farouq, Ha Minh |
+| D5 individual writeups | Everyone |
 
 ### Bad input → test
 
@@ -261,7 +301,7 @@ Following the D3 tip, Aditya described our classes to Claude and asked which one
 
 Nicolas, Ha Minh, and Al-Farouq used ChatGPT (OpenAI) to help complete their parts: the Queue (`LinkedDeque` and its tests), the controller (`ActionResult`, `LineController`, `Runner`, and `LineControllerTest`), and the views (`ConsoleInput`, `StudentView`, `TaView`, and their tests). Each started from the skeleton and the TODO steps in their files, which came from our D2 spec. All 70 D4 tests passed, and the D4 demo path and its bad inputs were run by hand in `Runner` (see "What doesn't work yet").
 
-**D5:** Aditya used Claude Code (Anthropic) to write the Swing board (`BoardView`), then the other two stretch goals and the window: two TA desks in the model and controller, save and restore (`toSaveText`, `fromSaveText`, `LineFile`), the window classes (`MainWindow`, `StudentPanel`, `TaPanel`, `Theme`, and the new `Runner`), and their tests (`BoardViewTest`, `TwoDeskTest`, `SaveRestoreTest`, `LineFileTest`, `DeskControllerTest`, `WindowTest`). The finished app was also run and clicked through: joining, both desks, finishing, killing the program and restoring the line, and starting with a damaged save file. All 117 tests pass.
+**D5:** Aditya used Claude Code (Anthropic) to write the Swing board (`BoardView`), then the other two stretch goals and the window: two TA desks in the model and controller, save and restore (`toSaveText`, `fromSaveText`, `LineFile`), the window classes (`MainWindow`, `StudentPanel`, `TaPanel`, `Theme`, and the new `Runner`), and their tests (`BoardViewTest`, `TwoDeskTest`, `SaveRestoreTest`, `LineFileTest`, `DeskControllerTest`, `WindowTest`). The finished app was also run and clicked through: joining, both desks, finishing, killing the program and restoring the line, and starting with a damaged save file. All 117 tests pass. On Dec 2, Claude also changed turned-off buttons so they look turned off, and built the slide decks in `slides/` from this README and screenshots of the running app; Aditya reviewed both.
 
 ## Deliverable 3 record
 
