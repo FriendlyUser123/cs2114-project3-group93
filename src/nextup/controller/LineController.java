@@ -20,8 +20,8 @@
 // Deliverable 2 spec.
 
 // D5: Aditya Banerjee used Claude (Anthropic) to add the desk versions of
-// the TA actions, hasTaPin, and refreshSnapshot for the window, then
-// reviewed and tested them.
+// the TA actions, hasTaPin, refreshSnapshot, and startNewLine for the
+// window, then reviewed and tested them.
 
 package nextup.controller;
 
@@ -276,6 +276,29 @@ public class LineController {
             model.closeLine();
             taMode = false;
             return ActionResult.ok("The line is closed.");
+        }
+        catch (LineRuleException e) {
+            return ActionResult.fail(e.getMessage());
+        }
+    }
+
+
+    /**
+     * Starts a new, empty line after the last one was closed. Closing
+     * logs the TA out, so the TA must type the PIN again to start one;
+     * a student at the laptop can't reopen office hours.
+     *
+     * @param pin
+     *            the TA PIN
+     * @return ok, or fail if the PIN is wrong or the line is still open
+     */
+    public ActionResult startNewLine(String pin) {
+        if (taPin == null || !taPin.equals(pin)) {
+            return ActionResult.fail("Wrong PIN");
+        }
+        try {
+            model.startNewLine();
+            return ActionResult.ok("New line started. Log in to run it.");
         }
         catch (LineRuleException e) {
             return ActionResult.fail(e.getMessage());

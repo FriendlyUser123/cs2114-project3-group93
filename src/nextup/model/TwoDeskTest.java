@@ -26,7 +26,7 @@ import java.util.Random;
  * TAs working.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.30
+ * @version 2026.12.02
  */
 public class TwoDeskTest extends student.TestCase {
 
@@ -212,5 +212,48 @@ public class TwoDeskTest extends student.TestCase {
             thrown = e;
         }
         assertNotNull(thrown);
+    }
+
+
+    /**
+     * After closing, a new line starts empty and open: nobody waiting,
+     * both desks free, stats at zero, joins work again, and observers hear
+     * about it.
+     */
+    public void testStartNewLine() {
+        line.callNext(1);
+        clock.advanceMinutes(4);
+        line.finishCurrent(1);
+        line.closeLine();
+        int updates = observer.getUpdateCount();
+        line.startNewLine();
+        LineSnapshot after = line.getSnapshot();
+        assertFalse(after.isClosed());
+        assertTrue(after.getWaiting().isEmpty());
+        assertNull(after.getHelping(1));
+        assertNull(after.getHelping(2));
+        assertEquals(0, after.getHelpedCount());
+        assertEquals(updates + 1, observer.getUpdateCount());
+        line.join("Ana", "Again?");
+        assertEquals(1, line.getSnapshot().getWaiting().size());
+        assertEquals(-1, line.getSnapshot().getWaiting().get(0)
+            .getEstimatedWaitMinutes());
+    }
+
+
+    /**
+     * Bad input: a new line can't start while this one is open.
+     */
+    public void testStartNewLineWhileOpen() {
+        LineRuleException thrown = null;
+        try {
+            line.startNewLine();
+        }
+        catch (LineRuleException e) {
+            thrown = e;
+        }
+        assertNotNull(thrown);
+        assertEquals("The line is still open.", thrown.getMessage());
+        assertEquals(3, line.getSnapshot().getWaiting().size());
     }
 }

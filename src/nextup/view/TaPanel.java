@@ -48,7 +48,7 @@ import nextup.model.LineSnapshot;
  * and so do the model's updates that the clicks cause.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.30
+ * @version 2026.12.02
  */
 public final class TaPanel extends JPanel implements LineObserver {
 
@@ -56,6 +56,7 @@ public final class TaPanel extends JPanel implements LineObserver {
     private static final String PIN_CARD = "pin";
     private static final String LOGIN_CARD = "login";
     private static final String DESK_CARD = "desks";
+    private static final String NEW_LINE_CARD = "new line";
     private static final String CLOSE_TEXT = "Close the line";
     private static final String CONFIRM_TEXT = "Click again to close";
 
@@ -64,6 +65,7 @@ public final class TaPanel extends JPanel implements LineObserver {
     private final JPanel cardPanel;
     private final JPasswordField newPinField;
     private final JPasswordField loginPinField;
+    private final JPasswordField newLinePinField;
     private final JLabel[] deskLabels;
     private final JButton[] callButtons;
     private final JButton[] finishButtons;
@@ -89,6 +91,7 @@ public final class TaPanel extends JPanel implements LineObserver {
 
         newPinField = Theme.pinField();
         loginPinField = Theme.pinField();
+        newLinePinField = Theme.pinField();
         deskLabels = new JLabel[desks];
         callButtons = new JButton[desks];
         finishButtons = new JButton[desks];
@@ -104,6 +107,7 @@ public final class TaPanel extends JPanel implements LineObserver {
         cardPanel.add(pinCard(), PIN_CARD);
         cardPanel.add(loginCard(), LOGIN_CARD);
         cardPanel.add(deskCard(desks), DESK_CARD);
+        cardPanel.add(newLineCard(), NEW_LINE_CARD);
 
         add(Theme.label("TA desk", Font.BOLD, 22, Theme.TEXT));
         add(Box.createVerticalStrut(12));
@@ -136,6 +140,11 @@ public final class TaPanel extends JPanel implements LineObserver {
             putBackButtons[i].setEnabled(current != null);
         }
         closeButton.setEnabled(open);
+        if (!open && DESK_CARD.equals(shownCard)) {
+            // Closing logs the TA out, so the desks give way to the form
+            // that starts the next session.
+            showCard(NEW_LINE_CARD);
+        }
         if (!open) {
             status.setForeground(Theme.MUTED);
             status.setText(String.format("The line is closed. Helped %d, "
@@ -255,7 +264,23 @@ public final class TaPanel extends JPanel implements LineObserver {
 
 
     /**
-     * Returns the card being shown: "pin", "login", or "desks". For tests.
+     * Starts a new, empty line after this one was closed, if the PIN typed
+     * is right. The TA then logs in again to run it.
+     */
+    void startNewLine() {
+        ActionResult result = controller.startNewLine(
+            new String(newLinePinField.getPassword()));
+        newLinePinField.setText("");
+        Theme.show(status, result);
+        if (result.isOk()) {
+            showCard(LOGIN_CARD);
+        }
+    }
+
+
+    /**
+     * Returns the card being shown: "pin", "login", "desks", or
+     * "new line". For tests.
      *
      * @return the card's name
      */
@@ -271,6 +296,16 @@ public final class TaPanel extends JPanel implements LineObserver {
      */
     JPasswordField newPinField() {
         return newPinField;
+    }
+
+
+    /**
+     * Returns the PIN field on the new-line card, for tests.
+     *
+     * @return the field
+     */
+    JPasswordField newLinePinField() {
+        return newLinePinField;
     }
 
 
@@ -350,6 +385,20 @@ public final class TaPanel extends JPanel implements LineObserver {
         set.addActionListener(e -> setPin());
         newPinField.addActionListener(e -> setPin());
         return formCard("Choose a TA PIN (4 to 8 digits)", newPinField, set);
+    }
+
+
+    /**
+     * Builds the card shown after the line closes: the TA PIN and a
+     * button that starts the next session.
+     *
+     * @return the card
+     */
+    private JPanel newLineCard() {
+        JButton start = Theme.button("Start a new line", true);
+        start.addActionListener(e -> startNewLine());
+        newLinePinField.addActionListener(e -> startNewLine());
+        return formCard("Start a new line: TA PIN", newLinePinField, start);
     }
 
 

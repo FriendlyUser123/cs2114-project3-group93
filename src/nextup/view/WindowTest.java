@@ -38,7 +38,7 @@ import org.junit.Test;
  * model. No window is opened, so these run without a screen.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.30
+ * @version 2026.12.02
  */
 public class WindowTest {
 
@@ -264,5 +264,30 @@ public class WindowTest {
         assertEquals(2, window.getObservers().size());
         window.showNotice("Hello");
         window.dispose();
+    }
+
+
+    /**
+     * Closing the line swaps the desks for the new-line form; the right
+     * PIN starts an empty line and goes back to the login card.
+     */
+    @Test
+    public void testStartNewLineButton() {
+        loginTa();
+        join("Ana", "Q");
+        ta.closeLine();
+        ta.closeLine();
+        assertEquals("new line", ta.shownCard());
+        ta.newLinePinField().setText("0000");
+        ta.startNewLine();
+        assertEquals("Wrong PIN", ta.statusText());
+        assertTrue(line.getSnapshot().isClosed());
+        ta.newLinePinField().setText("1234");
+        ta.startNewLine();
+        assertEquals("login", ta.shownCard());
+        assertFalse(line.getSnapshot().isClosed());
+        assertTrue(line.getSnapshot().getWaiting().isEmpty());
+        join("Ben", "Q");
+        assertEquals(1, line.getSnapshot().getWaiting().size());
     }
 }

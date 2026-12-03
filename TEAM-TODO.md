@@ -6,7 +6,7 @@
 
 - [x] All three stretch goals: the Swing board, two TA desks, and save/restore, with tests
 - [x] The window app (`Runner`) replaces the terminal menus; the D4 terminal version is kept as `ConsoleRunner`
-- [x] 117 tests pass
+- [x] 121 tests pass
 - [x] README: run instructions, the D5 design reflection, attribution for every file, the GenAI note, and the demo scripts
 - [x] Slides: `slides/NextUp-D5-3min.pdf` and `slides/NextUp-D5-10min.pdf`, repo link on the title slide, timings and speakers in the corner of each slide
 
@@ -23,7 +23,7 @@
 ## On Friday, before you start
 
 1. **Pull** (right-click NextUp → Team → Pull), then right-click NextUp → **Refresh**.
-2. **Run the tests once** (right-click `src` → Run As → JUnit Test). You should see 117 green.
+2. **Run the tests once** (right-click `src` → Run As → JUnit Test). You should see 121 green.
 3. **Delete `nextup-line.txt`** from the project folder if it's there, so the line starts empty.
 4. Run **`src/nextup/controller/Runner.java`** as a Java Application. Maximize the window.
 
@@ -31,7 +31,7 @@
 
 | What you see | What to do |
 |---|---|
-| The app opens with old students in it | That's save/restore working. Click **Close the line** twice (after finishing the desks), close the window, and run `Runner` again for an empty line. |
+| The app opens with old students in it | That's save/restore working. Finish the desks, click **Close the line** twice, then type the PIN under **Start a new line** for an empty line. |
 | `UnsupportedClassVersionError` | Project → Clean, then run again. |
 | Can't log in after restarting | The PIN is never saved. Set it again under **Choose a TA PIN**. |
 | Estimates say "estimate after first student" | No one has been finished yet. Call and **Finish** one student first. |

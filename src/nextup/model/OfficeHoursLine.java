@@ -41,7 +41,7 @@ import java.util.Random;
  * line exactly as it was (no change, no observer update).
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.30
+ * @version 2026.12.02
  */
 public class OfficeHoursLine {
 
@@ -347,6 +347,39 @@ public class OfficeHoursLine {
             }
         }
         closed = true;
+        notifyObservers();
+    }
+
+
+    /**
+     * Starts a new, empty line after this one was closed: nobody waiting,
+     * both desks free, stats back to zero, every ticket number free again.
+     * The observers stay, so every screen and the save file see the new
+     * line at once.
+     *
+     * @throws LineRuleException
+     *             if the line is still open
+     */
+    public void startNewLine() {
+        if (!closed) {
+            throw new LineRuleException("The line is still open.");
+        }
+        while (!waiting.isEmpty()) {
+            waiting.dequeue();
+        }
+        for (int i = 0; i < usedTickets.length; i++) {
+            usedTickets[i] = false;
+        }
+        ticketsIssued = 0;
+        for (int i = 0; i < DESKS; i++) {
+            helping[i] = null;
+            calledAtMillis[i] = 0;
+            deskUsed[i] = false;
+        }
+        helpedCount = 0;
+        totalWaitMillis = 0;
+        totalHelpMillis = 0;
+        closed = false;
         notifyObservers();
     }
 

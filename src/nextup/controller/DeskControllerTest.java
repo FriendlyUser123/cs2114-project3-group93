@@ -26,7 +26,7 @@ import nextup.model.OfficeHoursLine;
  * real model.
  *
  * @author Aditya Banerjee (adityab7)
- * @version 2026.11.30
+ * @version 2026.12.02
  */
 public class DeskControllerTest extends student.TestCase {
 
@@ -116,5 +116,23 @@ public class DeskControllerTest extends student.TestCase {
         controller.finishCurrent(2);
         assertEquals("No one is waiting",
             controller.callNext(2).getMessage());
+    }
+
+
+    /**
+     * Starting a new line needs the right PIN and a closed line.
+     */
+    public void testStartNewLine() {
+        loginTa();
+        assertEquals("The line is still open.",
+            controller.startNewLine("1234").getMessage());
+        assertTrue(controller.closeLine().isOk());
+        assertEquals("Wrong PIN",
+            controller.startNewLine("9999").getMessage());
+        assertTrue(controller.refreshSnapshot().isClosed());
+        assertTrue(controller.startNewLine("1234").isOk());
+        assertFalse(controller.refreshSnapshot().isClosed());
+        assertFalse(controller.isTaMode());
+        assertTrue(controller.join("Ana", "Q").isOk());
     }
 }
