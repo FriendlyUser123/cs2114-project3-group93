@@ -8,13 +8,13 @@
 - [x] The window app (`Runner`) replaces the terminal menus; the D4 terminal version is kept as `ConsoleRunner`
 - [x] 121 tests pass
 - [x] README: run instructions, the D5 design reflection, attribution for every file, the GenAI note, and the demo scripts
-- [x] Slides: `slides/NextUp-D5-3min.pdf` and `slides/NextUp-D5-10min.pdf`, repo link on the title slide, timings and speakers in the corner of each slide
+- [x] Slides: `slides/NextUp-D5-Slides.pdf` for the 3-minute talk, one slide per rubric row, repo link on the title slide, time and speaker in the corner of each slide
 
 ## Everyone: before Friday
 
 | # | Task | Who |
 |---|---|---|
-| 1 | **Upload the slide deck to Canvas** (Project 3 - Deliverable 5 - Final Build & Presentation). One upload for the group. Use the 3-minute or 10-minute PDF, whichever the TA wants. | Aditya, or anyone if he hasn't |
+| 1 | **Upload the slide deck to Canvas** (Project 3 - Deliverable 5 - Final Build & Presentation): `slides/NextUp-D5-Slides.pdf`. One upload for the group. | Aditya |
 | 2 | **Write your own writeup** in `writeups/` (½–1 page, see `writeups/README.md`) and commit it under your own GitHub account | Everyone |
 | 3 | **Al-Farouq: sign the Honor Pledge** in `StudentView`, `TaView`, `ViewTest`, and `ConsoleInputTest`. Only you can sign it. | Al-Farouq |
 | 4 | **Rehearse** the demo in the README ("Our demo (window app)") at least twice, timed. Swap who drives. | Nicolas, Al-Farouq, Ha Minh |

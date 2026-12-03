@@ -165,7 +165,7 @@ We built all three D1 stretch goals for the final build. The table shows where e
 | # | Item | Owner |
 |---|---|---|
 | 1 | Code: done. All 121 tests pass, and all three stretch goals work in the window app | Aditya (**done**) |
-| 2 | Slide deck (PDF) with the repo link on the title slide, uploaded to Canvas; a 3-minute and a 10-minute version are in `slides/` | Aditya (**done**); one person uploads |
+| 2 | Slide deck (PDF) with the repo link on the title slide, uploaded to Canvas: `slides/NextUp-D5-Slides.pdf` | Aditya (**done**); one person uploads |
 | 3 | Individual writeups in `writeups/` (see `writeups/README.md`) | Everyone, each their own |
 | 4 | Rehearse the demo below, timed, with a different person driving each time | Nicolas, Al-Farouq, Ha Minh (Aditya has an excused absence on Dec 4) |
 
@@ -182,28 +182,17 @@ We built all three D1 stretch goals for the final build. The table shows where e
 
 **Before you start:** pull, then in Eclipse right-click NextUp → Refresh. Run the tests once (right-click `src` → Run As → JUnit Test) so the green bar is ready to show. Delete `nextup-line.txt` from the project folder if it is there, so the app starts with an empty line. Run `src/nextup/controller/Runner.java` as a Java Application.
 
-**3-minute version**
+**The 3-minute talk** follows `slides/NextUp-D5-Slides.pdf`; each slide's corner shows its time and speaker.
 
-| Time | What we show | Who drives |
+| Time | Slide | Who |
 |---|---|---|
-| 0:00–0:20 | **What it is:** one laptop runs office hours. Students join, two TAs help, and a board shows the room who's next. | Nicolas |
-| 0:20–1:10 | **Students join:** Ana, Ben, Cal, and Dee join with a question each; each gets `You're #N. Your ticket is ...`. The board shows names only, never questions. Bad input: click **Join** with a blank name and read the red `Name can't be blank.` | Al-Farouq |
-| 1:10–2:00 | **Two TAs:** set PIN `1234`, log in. **Call next** at Desk 1 and Desk 2: the board shows `Desk 1: Ana`, `Desk 2: Ben`, and each desk box shows its student's question. **Finish** at Desk 1: Cal and Dee now get estimates (`about 1 min left`), divided by the two desks working. Point out that **Call next** at a busy desk is turned off. | Al-Farouq |
-| 2:00–2:30 | **Save and restore:** close the window and run `Runner` again. The board says `Restored the line: ...` with everyone in the same order. (The PIN is never saved, so set it again.) | Ha Minh |
-| 2:30–2:50 | **Tests:** show the green bar, 121 tests. Name `TwoDeskTest`, `SaveRestoreTest`, and `BadInputTest`. | Ha Minh |
-| 2:50–3:00 | **Close the line:** finish the desks, **Close the line** twice, and read the final totals. One sentence on MVC: the panels only call the controller, and every screen and the save file update through `LineObserver`. | Nicolas |
-
-**10-minute version:** the same demo in the middle, with slides around it. The timings are on each slide of `slides/NextUp-D5-10min.pdf`.
-
-| Time | Part | Who |
-|---|---|---|
-| 0:00–1:00 | The problem and what Next Up does | Nicolas |
-| 1:00–2:30 | Design: MVC, the observer, and our own queue (`LinkedDeque`) | Ha Minh |
-| 2:30–3:30 | D4 change feature: our prediction vs. what changed | Nicolas |
-| 3:30–5:00 | The three stretch goals and where each landed in the design | Al-Farouq |
-| 5:00–8:00 | Live demo (the 3-minute script above, slower) | Al-Farouq drives, Ha Minh narrates |
-| 8:00–9:00 | Tests and bad input | Ha Minh |
-| 9:00–10:00 | What we learned and what we'd change | Nicolas |
+| 0:00–0:10 | Title and repo link | Nicolas |
+| 0:10–0:35 | What we built: MVP, the D4 estimates, all three stretch goals, and what changed from our spec | Nicolas |
+| 0:35–0:55 | System diagram: views call, the model tells | Ha Minh |
+| 0:55–1:55 | **Live demo** in `Runner`: four students join and a blank name is refused; PIN `1234`, both desks call; finish at Desk 1 and estimates appear; close and rerun to show the restore; close the line | Al-Farouq |
+| 1:55–2:10 | Tests: 121 green, and the estimate tests on the model | Ha Minh |
+| 2:10–2:35 | What went well and what didn't, by class | Nicolas |
+| 2:35–3:00 | What we learned about using GenAI, with a real prompt and output | Al-Farouq |
 
 ### Who does what
 
@@ -215,7 +204,7 @@ We built all three D1 stretch goals for the final build. The table shows where e
 | `BadInputTest`, the "Bad input → test" table, confirm the controller is unchanged | Ha Minh (**done**) |
 | D5 stretch goal: Swing `BoardView`, its `Runner` wiring, and its tests | Aditya (**done**) |
 | D5 stretch goals: two TA desks, save and restore, the window app, and their tests | Aditya (**done**) |
-| D5 slide deck (3- and 10-minute versions) | Aditya (**done**) |
+| D5 slide deck | Aditya (**done**) |
 | D5 presentation and demo on Dec 4 | Nicolas, Al-Farouq, Ha Minh |
 | D5 individual writeups | Everyone |
 
