@@ -1,0 +1,11 @@
+# Individual writeup — Al-Farouq Mohamed
+
+**What changed from our spec?** We started with terminal menus, one TA, and a queue that lived in memory. In D5, we moved to a Swing window with a public board so everyone in the room could see who was next. We added a second desk to reflect how office hours actually run and saved the line after each change so students could keep their spots after a restart.
+
+**What does separation of concerns mean to me now?** In Week 10, I thought of it as putting the model, view, and controller in separate classes. Now I look at which class should change when a requirement changes. For D4, I worked on how `StudentView` and `TaView` showed wait estimates. `OfficeHoursLine` owned the calculation, and my views used the updated `LineSnapshot` to decide what to display. That same boundary paid off when we added `BoardView` in D5. It could observe the line without changing the rules for joining or leaving.
+
+**What did D4 reveal about the design?** The snapshot made it straightforward to pass the new estimate to both views. I could use `ViewTest` to check that the student saw an estimate or a message explaining when one would be available. Adding a parameter to `LineEntry`, though, meant changing nine constructor calls in `ModelTypesTest`. If I redrew the design, I’d give `LineEntry` a builder so adding an optional field would take fewer edits.
+
+**Where did MVC feel like overhead?** Adding a second desk meant passing the desk number through `LineController` for actions like calling the next student, finishing, and putting someone back. We kept the original methods as Desk 1 defaults, which let the existing D4 tests keep using the same calls.
+
+**How did my approach to GenAI change?** In Project 1, we wrote the scope and spec by hand. In Project 2, we used GenAI for drafts and saw how easily it could make a plausible but incorrect claim, like the README’s claim about deleting cards. In Project 3, our team used it to predict which classes D4 would touch. I used ChatGPT to draft the wait-estimate display and observer updates in both views and to develop the scripted `ViewTest` cases. Having specific cases gave me a way to check whether the draft behaved the way our spec described.
